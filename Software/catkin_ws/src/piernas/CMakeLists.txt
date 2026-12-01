@@ -33,5 +33,10 @@ catkin_install_python(PROGRAMS
   scripts/state_machine.py
   scripts/movimiento.py
   scripts/Leg_detector.py
+  scripts/perception_debug.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+)
+
+install(DIRECTORY launch rviz
+  DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
 )

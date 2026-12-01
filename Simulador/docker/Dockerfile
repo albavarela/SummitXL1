@@ -36,7 +36,7 @@ RUN apt-get update \
 	&& apt-get autoremove -q -y \
 	&& rm -rf /var/lib/apt/lists/*
 
-COPY docker/ros-requirements.txt /tmp
+COPY Simulador/docker/ros-requirements.txt /tmp
 
 RUN apt-get update \
 	&& apt-get install -q -y \
@@ -48,7 +48,7 @@ RUN apt-get update \
 	&& rm /tmp/ros-requirements.txt
 
 
-COPY docker/ros_entrypoint.sh /
+COPY Simulador/docker/ros_entrypoint.sh /
 
 USER $user_name
 
@@ -70,21 +70,41 @@ RUN true \
 WORKDIR $ck_dir
 
 COPY --chown=$user_name \
-	summit_xl_gazebo \
+	Simulador/summit_xl_gazebo \
 	$ck_src_dir/summit_xl_gazebo
 
 COPY --chown=$user_name \
-	summit_xl_sim \
+	Simulador/summit_xl_sim \
 	$ck_src_dir/summit_xl_sim
 
 COPY --chown=$user_name \
-	summit_xl_sim_bringup \
+	Simulador/summit_xl_sim_bringup \
 	$ck_src_dir/summit_xl_sim_bringup
+
+COPY --chown=$user_name \
+	Simulador/person_following_sim \
+	$ck_src_dir/person_following_sim
+
+COPY --chown=$user_name \
+	Software/catkin_ws/src/people/people_msgs \
+	$ck_src_dir/people/people_msgs
+
+COPY --chown=$user_name \
+	Software/catkin_ws/src/people/people_tracking_filter \
+	$ck_src_dir/people/people_tracking_filter
+
+COPY --chown=$user_name \
+	Software/catkin_ws/src/people/leg_detector \
+	$ck_src_dir/people/leg_detector
+
+COPY --chown=$user_name \
+	Software/catkin_ws/src/piernas \
+	$ck_src_dir/piernas
 
 ARG repo_file=summit_xl_sim_devel_docker.repos
 
 COPY --chown=$user_name \
-	repos/$repo_file \
+	Simulador/repos/$repo_file \
 	/tmp/
 
 ARG repo_file_list_to_use=/tmp/$repo_file
@@ -95,8 +115,8 @@ RUN true \
 	&& rosdep update --include-eol-distros \
 	&& echo 'debconf debconf/frontend select Noninteractive' | sudo debconf-set-selections \
 	&& sudo apt-get update \
-	&& sudo apt-get install -y libqt5gui5 libqt5core5a libqt5widgets5 \
-	&& rosdep install --from-paths src --ignore-src -y --skip-keys="libqt5-gui libqt5-core libqt5-widgets" \
+	&& sudo apt-get install -y libqt5gui5 libqt5core5a libqt5widgets5 python-numpy \
+	&& rosdep install --from-paths src --ignore-src -y --skip-keys="libqt5-gui libqt5-core libqt5-widgets python-numpy" \
 	&& sudo apt-get clean -q -y \
 	&& sudo apt-get autoremove -q -y \
 	&& sudo rm -rf /var/lib/apt/lists/*
@@ -121,8 +141,8 @@ ENV NVIDIA_DRIVER_CAPABILITIES \
 
 ENV USE_GPU_FOR_SIMULATION true
 
-ENV ROS_BU_PKG "summit_xl_sim_bringup"
-ENV ROS_BU_LAUNCH "summit_xl_complete.launch"
+ENV ROS_BU_PKG "person_following_sim"
+ENV ROS_BU_LAUNCH "simulation_test.launch"
 ENV CATKIN_WS $ck_dir
 ENV RBK_CATKIN_PATH $ck_dir
 

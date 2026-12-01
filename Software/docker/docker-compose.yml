@@ -5,6 +5,8 @@ services:
       dockerfile: Dockerfile
     container_name: summitxl_real
     network_mode: host
+    extra_hosts:
+      - "SXL00-200727AA:192.168.0.200"
     environment:
       - ROS_MASTER_URI=${ROS_MASTER_URI}
       - ROS_IP=${ROS_IP}
@@ -15,3 +17,4 @@ services:
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
     stdin_open: true
     tty: true
+  

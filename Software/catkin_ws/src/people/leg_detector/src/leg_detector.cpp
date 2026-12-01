@@ -66,6 +66,7 @@ static double max_second_leg_age_s     = 2.0;
 static double max_track_jump_m         = 1.0;
 static double max_meas_jump_m          = 0.75;  // 1.0
 static double leg_pair_separation_m    = 1.0;
+static double max_detect_distance_m    = 0.0;
 static std::string fixed_frame         = "odom_combined";
 
 static double kal_p = 4, kal_q = .002, kal_r = 10;
@@ -336,6 +337,7 @@ public:
     max_track_jump_m         = config.max_track_jump;
     max_meas_jump_m          = config.max_meas_jump;
     leg_pair_separation_m    = config.leg_pair_separation;
+    max_detect_distance_m    = config.max_detect_distance;
     if (fixed_frame.compare(config.fixed_frame) != 0)
     {
       fixed_frame              = config.fixed_frame;
@@ -688,7 +690,7 @@ public:
     laser_processor::ScanProcessor processor(*scan, mask_);
 
     processor.splitConnected(connected_thresh_);
-    processor.removeLessThan(5);
+    processor.removeLessThan(min_points_per_group);
 
     cv::Mat tmp_mat = cv::Mat(1, feat_count_, CV_32FC1);
 
@@ -737,6 +739,11 @@ public:
                           forest->getRoots().size();
 
       tf::Stamped<tf::Point> loc((*i)->center(), scan->header.stamp, scan->header.frame_id);
+      double scan_distance = sqrt(loc.x() * loc.x() + loc.y() * loc.y());
+      if (max_detect_distance_m > 0.0
+          && scan_distance > max_detect_distance_m)
+        continue;
+
       try
       {
         tfl_.transformPoint(fixed_frame, loc, loc);

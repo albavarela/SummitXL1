@@ -3,3 +3,9 @@ catkin_ws/devel
 catkin_ws/logs
 .git
 .env
+Multimedia
+Software/catkin_ws/build
+Software/catkin_ws/devel
+Software/catkin_ws/logs
+**/__pycache__
+**/*.pyc

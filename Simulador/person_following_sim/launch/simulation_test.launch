@@ -1,0 +1,75 @@
+<launch>
+  <arg name="enable_follow" default="false"/>
+  <arg name="move_test_target" default="true"/>
+  <arg name="start_rviz" default="true"/>
+  <arg name="gazebo_gui" default="true"/>
+  <arg name="gazebo_world" default="$(find person_following_sim)/worlds/leg_detector_test.world"/>
+  <arg name="scan_topic" default="/robot/front_laser/scan"/>
+  <arg name="base_frame" default="robot_base_link"/>
+  <arg name="tracking_frame" default="robot_odom"/>
+  <arg name="max_detect_distance" default="5.0"/>
+  <arg name="publish_synthetic_person" default="false"/>
+  <arg name="synthetic_person_x" default="2.0"/>
+  <arg name="synthetic_person_y" default="0.0"/>
+  <arg name="synthetic_person_id" default="synthetic-person-1"/>
+  <arg name="synthetic_person_move" default="true"/>
+  <arg name="synthetic_person_move_amplitude" default="0.35"/>
+  <arg name="synthetic_person_move_period" default="2.0"/>
+  <arg name="start_leg_detector" default="true"/>
+  <arg name="start_pause" default="5.0"/>
+  <arg name="max_yaw" default="0.25"/>
+  <arg name="forward_angle_enter" default="30.0"/>
+  <arg name="forward_angle_exit" default="20.0"/>
+  <arg name="max_second_leg_age" default="3.0"/>
+
+  <include file="$(find summit_xl_sim_bringup)/launch/summit_xl_complete.launch">
+    <arg name="launch_rviz" value="false"/>
+    <arg name="gazebo_gui" value="$(arg gazebo_gui)"/>
+    <arg name="gazebo_world" value="$(arg gazebo_world)"/>
+    <arg name="move_base_robot_a" value="false"/>
+    <arg name="amcl_and_mapserver_a" value="false"/>
+  </include>
+
+  <node if="$(arg move_test_target)" pkg="person_following_sim"
+        type="simulation_test_target.py" name="simulation_test_target"
+        output="screen"/>
+
+  <node if="$(arg publish_synthetic_person)"
+        pkg="person_following_sim"
+        type="synthetic_person_publisher.py"
+        name="synthetic_person_publisher"
+        output="screen">
+    <param name="tracking_frame" value="$(arg tracking_frame)"/>
+    <param name="x" value="$(arg synthetic_person_x)"/>
+    <param name="y" value="$(arg synthetic_person_y)"/>
+    <param name="object_id" value="$(arg synthetic_person_id)"/>
+    <param name="move" value="$(arg synthetic_person_move)"/>
+    <param name="move_amplitude" value="$(arg synthetic_person_move_amplitude)"/>
+    <param name="move_period" value="$(arg synthetic_person_move_period)"/>
+  </node>
+
+  <include unless="$(arg enable_follow)"
+           file="$(find piernas)/launch/perception_debug.launch">
+    <arg name="scan_topic" value="$(arg scan_topic)"/>
+    <arg name="base_frame" value="$(arg base_frame)"/>
+    <arg name="tracking_frame" value="$(arg tracking_frame)"/>
+    <arg name="max_detect_distance" value="$(arg max_detect_distance)"/>
+    <arg name="start_rviz" value="$(arg start_rviz)"/>
+    <arg name="start_leg_detector" value="$(arg start_leg_detector)"/>
+    <arg name="max_second_leg_age" value="$(arg max_second_leg_age)"/>
+  </include>
+
+  <include if="$(arg enable_follow)" file="$(find piernas)/launch/follow.launch">
+    <arg name="scan_topic" value="$(arg scan_topic)"/>
+    <arg name="base_frame" value="$(arg base_frame)"/>
+    <arg name="tracking_frame" value="$(arg tracking_frame)"/>
+    <arg name="cmd_vel_topic" value="/robot/robotnik_base_control/cmd_vel"/>
+    <arg name="max_detect_distance" value="$(arg max_detect_distance)"/>
+    <arg name="start_leg_detector" value="$(arg start_leg_detector)"/>
+    <arg name="start_pause" value="$(arg start_pause)"/>
+    <arg name="max_yaw" value="$(arg max_yaw)"/>
+    <arg name="forward_angle_enter" value="$(arg forward_angle_enter)"/>
+    <arg name="forward_angle_exit" value="$(arg forward_angle_exit)"/>
+    <arg name="max_second_leg_age" value="$(arg max_second_leg_age)"/>
+  </include>
+</launch>

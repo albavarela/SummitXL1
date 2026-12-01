@@ -1,10 +1,10 @@
-version: "3.7"
 services:
   base:
     image: robotnik/summit-xl-sim:melodic-devel
     build:
-      context: ..
-      dockerfile: docker/Dockerfile
+      context: ../..
+      dockerfile: Simulador/docker/Dockerfile
+    runtime: nvidia
     network_mode: "host"
     stdin_open: true
     tty: true
@@ -16,8 +16,8 @@ services:
       DISPLAY: ${DISPLAY}
       QT_X11_NO_MITSHM: 1
       LIBGL_ALWAYS_INDIRECT: 0
-      ROS_BU_PKG: ${ROS_BU_PKG}
-      ROS_BU_LAUNCH: ${ROS_BU_LAUNCH}
+      ROS_BU_PKG: ${ROS_BU_PKG:-person_following_sim}
+      ROS_BU_LAUNCH: ${ROS_BU_LAUNCH:-simulation_test.launch}
       LAUNCH_ROSBRIDGE: "true"
     volumes:
       - type: bind
@@ -26,3 +26,18 @@ services:
       - type: bind
         source: ../mi_paquete_simulador
         target: /home/robot/catkin_ws/src/mi_paquete_simulador
+      - type: bind
+        source: ../person_following_sim
+        target: /home/robot/catkin_ws/src/person_following_sim
+      - type: bind
+        source: ../../Software/catkin_ws/src/people/people_msgs
+        target: /home/robot/catkin_ws/src/people/people_msgs
+      - type: bind
+        source: ../../Software/catkin_ws/src/people/people_tracking_filter
+        target: /home/robot/catkin_ws/src/people/people_tracking_filter
+      - type: bind
+        source: ../../Software/catkin_ws/src/people/leg_detector
+        target: /home/robot/catkin_ws/src/people/leg_detector
+      - type: bind
+        source: ../../Software/catkin_ws/src/piernas
+        target: /home/robot/catkin_ws/src/piernas

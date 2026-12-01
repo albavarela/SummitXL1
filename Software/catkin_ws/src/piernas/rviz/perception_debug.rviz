@@ -1,0 +1,66 @@
+Panels:
+  - Class: rviz/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz/Grid
+      Enabled: true
+      Name: Grid
+      Plane: XY
+      Plane Cell Count: 20
+      Reference Frame: <Fixed Frame>
+      Value: true
+    - Class: rviz/LaserScan
+      Enabled: true
+      Name: Front laser
+      Topic: /robot/front_laser/scan
+      Color Transformer: FlatColor
+      Color: 255; 255; 0
+      Size (Pixels): 3
+      Style: Points
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Name: Raw legs (orange)
+      Marker Topic: /piernas_debug/legs
+      Queue Size: 10
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Name: Paired people (blue)
+      Marker Topic: /piernas_debug/people
+      Queue Size: 10
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Name: Alba output (red)
+      Marker Topic: /piernas_debug/alba
+      Queue Size: 10
+      Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: robot_odom
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz/Interact
+      Hide Inactive Objects: true
+  Value: true
+  Views:
+    Current:
+      Class: rviz/Orbit
+      Distance: 10
+      Focal Point:
+        X: 0
+        Y: 0
+        Z: 0
+      Name: Current View
+      Pitch: 0.785
+      Yaw: 0.785
+Window Geometry:
+  Height: 900
+  Width: 1400
+  X: 50
+  Y: 50

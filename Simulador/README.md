@@ -162,7 +162,101 @@ roslaunch summit_xl_sim_bringup summit_xl_complete.launch \
 
 Enjoy! You can use the topic `${id_robot}/robotnik_base_control/cmd_vel` to control the Summit XL robot or send simple goals using `/${id_robot}/move_base_simple/goal`
 
-## Docker usage
+## Docker usage for this repository
+
+The simulation source is already under `Simulador/`. The Docker build context
+is the repository root so the image can also build the real-robot ROS packages
+from `Software/catkin_ws/src`. No source code is copied into a second maintained
+version. The compose files bind-mount these ROS package sources for development.
+
+From the repository root, run one of:
+
+```bash
+cd Simulador/docker
+docker-compose -f docker-compose-intel.yml up --build
+```
+
+```bash
+cd Simulador/docker
+docker-compose -f docker-compose-nvidia.yml up --build
+```
+
+The default launch is `person_following_sim/simulation_test.launch`. It starts
+Gazebo with a moving synthetic pair of legs, LiDAR detection and RViz
+diagnostics; it does not start the state machine or publish movement commands.
+The synthetic target checks ROS wiring and the perception pipeline, not human
+recognition accuracy.
+
+## Synthetic detection test
+
+The optional `synthetic_person_publisher` bypasses `leg_detector` and publishes
+a valid entry on `/people_tracker_measurements`. This isolates the first
+integration check: the adapter, TF, person selector, state machine and velocity
+command topic. It does not test leg classification.
+
+Start perception only, without movement:
+
+```bash
+cd Simulador/docker
+ROS_BU_LAUNCH="simulation_test.launch publish_synthetic_person:=true start_leg_detector:=false" \
+  docker-compose -f docker-compose-nvidia.yml up --build
+```
+
+Verify the whole chain in three terminal windows:
+
+```bash
+rostopic echo -n 1 /people_tracker_measurements
+rostopic echo -n 1 /datos_piernas_2d
+rostopic echo -n 1 /tf
+```
+
+For a full command/motion test, use the state machine as well:
+
+```bash
+ROS_BU_LAUNCH="simulation_test.launch enable_follow:=true publish_synthetic_person:=true start_leg_detector:=false synthetic_person_x:=2.0 synthetic_person_y:=0.0" \
+  docker-compose -f docker-compose-nvidia.yml up --build
+```
+
+Observe `/robot/robotnik_base_control/cmd_vel` and `/robot/cmd_vel`:
+
+```bash
+rostopic echo /robot/robotnik_base_control/cmd_vel
+rostopic echo /robot/cmd_vel
+```
+
+Keep the target at 2 m so the state machine should reach FOLLOWING initially.
+It is not an obstacle or classifier test; stop immediately if Gazebo movement
+is unintended.
+
+To test movement on the simulated robot, start with:
+
+```bash
+cd Simulador/docker
+ROS_BU_LAUNCH="simulation_test.launch enable_follow:=true" \
+  docker-compose -f docker-compose-intel.yml up --build
+```
+
+The simulated robot may move. Do not use this option with the real Summit.
+Stop with Ctrl+C and run
+`docker-compose -f docker-compose-intel.yml down`.
+
+To run the standard Summit XL simulation instead of the follower test:
+
+```bash
+cd Simulador/docker
+ROS_BU_PKG=summit_xl_sim_bringup \
+ROS_BU_LAUNCH=summit_xl_complete.launch \
+  docker-compose -f docker-compose-intel.yml up --build
+```
+
+Use the NVIDIA compose file in these commands on NVIDIA hosts. Rebuild the
+image after changing C++ code or package dependencies; Python and launch-file
+edits are visible through the bind mounts.
+
+## Upstream Docker instructions
+
+The following instructions describe running the upstream simulator in its
+original standalone checkout, not this repository's Docker setup.
 
 ### Installation of required files
 

@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>person_following_sim</name>
+  <version>0.1.0</version>
+  <description>Safe Gazebo test setup for the Summit XL person-following stack.</description>
+  <maintainer email="robot@todo.todo">SummitXL1 maintainers</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <depend>gazebo_msgs</depend>
+  <depend>people_msgs</depend>
+  <depend>rospy</depend>
+
+  <exec_depend>piernas</exec_depend>
+  <exec_depend>summit_xl_sim_bringup</exec_depend>
+</package>

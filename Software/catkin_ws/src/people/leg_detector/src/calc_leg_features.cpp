@@ -45,6 +45,11 @@ std::vector<float> calcLegFeatures(laser_processor::SampleSet* cluster, const se
 
   // Number of points
   int num_points = cluster->size();
+  if (num_points < 3)
+  {
+    features.assign(14, 0.0f);
+    return features;
+  }
   //  features.push_back(num_points);
 
   // Compute mean and median points for future use

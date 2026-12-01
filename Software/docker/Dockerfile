@@ -8,7 +8,7 @@ ARG USER_GID=$USER_UID
 RUN groupadd --gid $USER_GID $USERNAME \
     && useradd --uid $USER_UID --gid $USER_GID -m $USERNAME \
     && apt-get update \
-    && apt-get install -y sudo git \
+    && apt-get install -y sudo git iputils-ping \
     && echo "$USERNAME ALL=(root) NOPASSWD:ALL" > /etc/sudoers.d/$USERNAME \
     && chmod 0440 /etc/sudoers.d/$USERNAME \
     && rm -rf /var/lib/apt/lists/*
@@ -17,9 +17,16 @@ RUN groupadd --gid $USER_GID $USERNAME \
 RUN apt-get update && apt-get install -y \
         python-catkin-tools \
         python-rosdep \
+        python-numpy \
         build-essential \
         nano \
+        ros-melodic-bfl \
+        ros-melodic-dynamic-reconfigure \
+        ros-melodic-image-geometry \
+        ros-melodic-laser-geometry \
+        ros-melodic-roslint \
         ros-melodic-rviz \
+        ros-melodic-smach \
     && rm -rf /var/lib/apt/lists/*
 
 # --- Script de entrada ---
