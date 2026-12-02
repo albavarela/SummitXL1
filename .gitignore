@@ -10,3 +10,4 @@ catkin_ws/logs/
 __pycache__/
 *.pyc
 .DS_Store
+Software/catkin_ws/src/piernas.zip

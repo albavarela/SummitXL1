@@ -72,3 +72,48 @@ mensajes.
 Este launch no inicia `state_machine.py`; no controla el robot. No lo ejecutes
 a la vez que `follow.launch`, porque ambos iniciarían otra instancia del
 detector y del adaptador.
+
+## Validacion de piernas con profundidad RGB-D
+
+`leg_vision_debug.launch` ejecuta `leg_detector` y un validador de solo
+diagnostico. Para cada candidato de piernas, busca retornos RGB-D en la misma
+zona horizontal, dentro de una banda baja sobre el suelo, y compara la
+distancia con la del LiDAR 2D:
+
+```bash
+roslaunch piernas leg_vision_debug.launch
+```
+
+El estado por candidato se publica en
+`/leg_vision_validator/diagnostics` como `diagnostic_msgs/DiagnosticArray` y
+se imprime por consola. `corroborada` exige puntos suficientes, diferencia de
+distancia dentro de `distance_tolerance` (0.40 m por defecto). Solo se
+consideran puntos entre `min_leg_height` (0.03 m) y `max_leg_height` (0.75 m)
+por encima de `ground_height` (0.0 m por defecto en
+`robot_base_footprint`). Se exigen al menos tres puntos muestreados por nube
+(`min_match_points`), con `point_stride` 4 por defecto. Ademas, publica
+`corroborada` solo cuando hay coincidencia en al menos dos de las ultimas tres
+comprobaciones (`confirmation_min_hits` / `confirmation_window`). Cada
+comprobacion usa un mensaje LiDAR nuevo y una nube RGB-D nueva; no cuenta varias
+nubes de camara contra la misma medicion LiDAR. Asocia candidatos entre
+comprobaciones por proximidad espacial (`temporal_match_radius`).
+`confirmando` indica evidencia actual pero insuficientes comprobaciones.
+`sin_dato` significa que hay menos puntos que el minimo configurado;
+`distancia_no_coincide` indica que la profundidad de esa zona esta a otra
+distancia. Esto corrobora profundidad en la zona de piernas, no identifica
+semantica ni altura completa de una persona.
+
+RViz muestra la nube de profundidad, el LiDAR, la region de asociacion y los
+puntos RGB-D que entraron en ella. Verde significa corroborada, naranja
+confirmando, rojo discrepancia de distancia y gris falta de datos. El topic de
+markers es `/leg_vision_validator/markers`; se puede desactivar RViz con
+`start_rviz:=false`.
+
+El validador no cambia las detecciones, no inicia la maquina de estados y no
+publica en `/cmd_vel`. Usa la TF mas reciente, por lo que la prueba debe
+hacerse con el robot parado. Para evitar otra instancia del detector, no lo
+ejecutes a la vez que `follow.launch` o `perception_debug.launch`.
+`association_radius` (0.30 m), `point_stride` (4), `min_match_points` (3) y
+los limites de la banda de piernas se pueden ajustar al lanzar el nodo. Los
+umbrales son valores iniciales que deben verificarse con la persona y la
+Astra en el robot.

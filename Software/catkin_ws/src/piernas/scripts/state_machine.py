@@ -8,21 +8,25 @@ from movimiento import Movimiento
 from piernas.msg import Alba  # Mensaje que contiene la información de la persona detectada por Alba
 from geometry_msgs.msg import Twist   # Mensaje para enviar velocidades (lineal y angular) a los motores
 
-T_OBSOLETO = 1   # s: si alba no publica en este tiempo, se ignora el último dato
-D_STOP = 1.0       # m: a esta distancia o menos la persona está cerca (STOP); a más, lejos (FOLLOWING)
-SENTIDO_BUSQUEDA = 1   # sentido de giro al buscar: 1 = izquierda, -1 = derecha
+# Edad maxima de una deteccion antes de considerarla obsoleta
+T_OBSOLETO = 1   # segundos
+# Limite que separa el estado de parada del estado de seguimiento
+D_STOP = 1.0       # metros
+# Sentido de giro al buscar: 1 = izquierda, -1 = derecha
+SENTIDO_BUSQUEDA = 1
 
-# dist_deseada menor que D_STOP para que follow siga avanzando hasta cruzar el umbral de STOP
+# La distancia deseada queda por debajo de D_STOP para frenar antes de acercarse demasiado
 mv = None
 
     
 class AlbaData(object):
     """
-    Contenedor de datos de la detección 2D.
+    Contenedor sincronizado para la deteccion 2D mas reciente
     """
     MAX_CONSECUTIVE_MISSES = 8
 
     def __init__(self):
+        # Guarda el ultimo mensaje, su instante y la ultima deteccion valida
         self.msg_2d = None
         self.t_2d = None
         self.last_detected_msg = None
@@ -30,11 +34,12 @@ class AlbaData(object):
         self.last_detected_time = None
         self.update_sequence = 0
         self.persona_acercandose = False
+        # Cuenta mensajes consecutivos sin persona antes de perder el objetivo
         self.consecutive_misses = 0
         self._lock = threading.Lock()
 
     def update_2d(self, msg):
-        # Actualiza el mensaje y su hora juntos para que la lectura sea coherente.
+        # Actualiza el mensaje y su hora juntos para que la lectura sea coherente
         with self._lock:
             now = rospy.get_time()
             self.msg_2d = msg
@@ -44,8 +49,10 @@ class AlbaData(object):
                 distance = math.hypot(msg.x, msg.y)
                 elapsed = (now - self.last_detected_time
                            if self.last_detected_time is not None else None)
+                # Solo compara distancias si las dos detecciones son recientes
                 recent = (elapsed is not None and
                           0.0 < elapsed <= T_OBSOLETO)
+                # Detecta acercamiento frontal para decidir si hace falta retroceder
                 self.persona_acercandose = bool(
                     distance <= D_STOP and
                     self.last_detected_distance is not None and
@@ -63,7 +70,7 @@ class AlbaData(object):
 
     def lectura_vigente(self):
         with self._lock:
-            # Ignora detecciones antiguas y mensajes que indican que no hay persona.
+            # Ignora detecciones antiguas y mensajes que indican que no hay persona
             if (self.msg_2d is not None and
                     (rospy.get_time() - self.t_2d) <= T_OBSOLETO and
                     self.msg_2d.persona_detectada):
@@ -78,6 +85,7 @@ class AlbaData(object):
 
     def lectura_seguimiento_estado(self):
         with self._lock:
+            # Distingue entre dato actual, perdida tolerada y objetivo definitivamente perdido
             if (self.msg_2d is None or
                     (rospy.get_time() - self.t_2d) > T_OBSOLETO):
                 return None, self.update_sequence, False, False
@@ -112,7 +120,7 @@ class StopOnExitState(smach.State):
         try:
             return self.execute_state(userdata)
         finally:
-            # Detiene el robot en cualquier salida, incluso ante una excepción.
+            # Detiene el robot en cualquier salida, incluso ante una excepcion
             self.pub.publish(Twist())
 
 
@@ -168,24 +176,24 @@ class Stop(StopOnExitState):
 
         rospy.loginfo('STOP')
 
-        # Twist comienza con velocidad lineal cero y se reutiliza mientras la persona esté cerca.
+        # Twist empieza parado y se actualiza mientras la persona siga cerca
         move = Twist()
         rate = rospy.Rate(10)
   
-        # Se ejecutará mientras no se solicite interrumpir la máquina y mientras el nodo no se apague
+        # Mantiene el estado hasta perder el objetivo, alejarse o recibir una interrupcion
         while not rospy.is_shutdown():
 
-            # Lee una sola detección para que posición y ángulo correspondan al mismo mensaje.
+            # Lee una sola deteccion para que posicion y angulo correspondan al mismo mensaje
             msg, _, deteccion_actual, acercandose = (
                 self.data.lectura_seguimiento_estado())
 
-            # Se comprueba si se ha solicitado la interrupción de la máquina
+            # Atiende la interrupcion solicitada por SMACH
             if self.preempt_requested():
             
                 self.service_preempt()
                 return 'preempted'
 
-            # Si no hay mensaje vigente, se da por perdida la persona.
+            # Si no hay mensaje vigente, se da por perdida la persona
             if msg is None:
 
                 rospy.loginfo("No se detecta persona")
@@ -195,7 +203,7 @@ class Stop(StopOnExitState):
 
             distancia = math.hypot(msg.x, msg.y)
 
-            # Si la distancia es mayor de D_STOP significa que la persona está lejos 
+            # Si supera D_STOP cambia a seguimiento
             if distancia > D_STOP:
                 
                 rospy.loginfo("Persona lejos")
@@ -203,12 +211,12 @@ class Stop(StopOnExitState):
                 # Cambiamos de estado
                 return 'persona_lejos'
 
-            # Si la distancia es menor o igual a D_STOP significa que la persona está cerca
+            # Dentro de D_STOP el robot gira para orientarse y no avanza
             else:
 
                 rospy.loginfo_throttle(2.0, 'Persona cerca')
 
-                # Retrocede suavemente si la persona se acerca de frente.
+                # Retrocede suavemente solo ante un acercamiento frontal confirmado
                 retroceder = (
                     deteccion_actual and acercandose and
                     abs(msg.angulo) <= mv.forward_angle_exit)
@@ -219,10 +227,10 @@ class Stop(StopOnExitState):
                 move.linear.x = velocidad_lineal
                 move.angular.z = velocidad_angular
 
-                # Publicamos el mensaje en el topic `/cmd_vel` para que el robot se mueva según los valores obtenidos
+                # Publica el giro o retroceso calculado para este ciclo
                 self.pub.publish(move)
 
-            # Esperamos un tiempo para mantener la frecuencia de publicación y evitar saturar el topic
+            # Mantiene la frecuencia de control sin saturar el topic
             rate.sleep()
 
         return 'preempted'
@@ -282,19 +290,19 @@ class Search(StopOnExitState):
         rate = rospy.Rate(10)
         loss_started = None
   
-        # Se ejecutará mientras no se solicite interrumpir la máquina y mientras el nodo no se apague
+        # Busca hasta detectar una persona o recibir una interrupcion
         while not rospy.is_shutdown():
 
-            # Por cada ciclo, se obtiene y actualiza la distancia de la persona respecto al robot
+            # Consulta la ultima distancia valida publicada por el adaptador
             distancia = self.data.distancia_persona()
 
-            # Se comprueba si se ha solicitado la interrupción de la máquina
+            # Atiende la interrupcion solicitada por SMACH
             if self.preempt_requested():
             
                 self.service_preempt()
                 return 'preempted'
 
-            # Si no hay distancia significa que no se detecta persona, seguimos buscando
+            # Espera antes de girar para evitar reaccionar a una perdida breve
             if distancia is None:
                 now = rospy.get_time()
                 if loss_started is None:
@@ -309,7 +317,7 @@ class Search(StopOnExitState):
                     velocidades = mv.stop()
                 else:
                     rospy.loginfo_throttle(2.0, "Buscando persona...")
-                    # mv.search() devuelve (lineal, lateral, angular).
+                    # mv.search() devuelve velocidades lineal, lateral y angular
                     velocidades = mv.search(SENTIDO_BUSQUEDA)
                 
                 move.linear.x = velocidades[0]
@@ -317,7 +325,7 @@ class Search(StopOnExitState):
                 
                 self.pub.publish(move)
                 
-            # Si la distancia es menor o igual a D_STOP significa que la persona está cerca
+            # Una deteccion dentro del umbral cambia al estado de parada
             elif distancia <= D_STOP:
                 
                 rospy.loginfo("Persona cerca")
@@ -325,7 +333,7 @@ class Search(StopOnExitState):
                 # Cambiamos de estado
                 return 'persona_cerca'
 
-            # Si la distancia es mayor de D_STOP significa que la persona está lejos
+            # Una deteccion fuera del umbral cambia al estado de seguimiento
             else:
 
                 rospy.loginfo("Persona lejos")
@@ -333,7 +341,7 @@ class Search(StopOnExitState):
                 # Cambiamos de estado
                 return 'persona_lejos'
                 
-            # Esperamos un tiempo para mantener la frecuencia de publicación y evitar saturar el topic
+            # Mantiene la frecuencia de control sin saturar el topic
             rate.sleep()
 
         return 'preempted'
@@ -394,19 +402,19 @@ class Follow(StopOnExitState):
         move = Twist()
         rate = rospy.Rate(10)
   
-        # Se ejecutará mientras no se solicite interrumpir la máquina y mientras el nodo no se apague
+        # Sigue al objetivo hasta que se acerque, se pierda o se interrumpa el estado
         while not rospy.is_shutdown():
 
-            # Por cada ciclo, se obtiene y actualiza el mensaje con la persona detectada
+            # Obtiene el ultimo objetivo valido o la ultima posicion tolerada
             msg = self.data.lectura_seguimiento()
             
-            # Se comprueba si se ha solicitado la interrupción de la máquina
+            # Atiende la interrupcion solicitada por SMACH
             if self.preempt_requested():
             
                 self.service_preempt()
                 return 'preempted'
 
-            # Si no hay mensaje daremos por hecho que no se detecta persona 
+            # Si no hay dato vigente o posicion tolerada, pierde el objetivo
             if msg is None:
 
                 rospy.loginfo("Persona perdida")
@@ -414,10 +422,10 @@ class Follow(StopOnExitState):
                 # Cambiamos de estado
                 return 'persona_perdida'
 
-            # Solo ahora es seguro calcular la distancia, porque msg existe
+            # Calcula distancia solo despues de comprobar que existe un mensaje
             distancia = math.hypot(msg.x, msg.y)
 
-            # Si la distancia es menor o igual a D_STOP significa que la persona está cerca
+            # Al entrar en el umbral pasa al estado STOP
             if distancia <= D_STOP:
                 
                 rospy.loginfo("Persona alcanzada")
@@ -425,13 +433,13 @@ class Follow(StopOnExitState):
                 # Cambiamos de estado
                 return 'persona_cerca'
 
-            # Si la distancia es mayor de D_STOP significa que la persona está lejos
+            # Fuera del umbral calcula las velocidades de seguimiento
             else:
 
                 rospy.loginfo_throttle(2.0, 'Siguiendo, distancia: %.2f m', distancia)
 
-                # El adaptador publica la posición de la persona respecto al robot.
-                # mv.follow recibe la posición (x, y) y devuelve (lineal, angular)
+                # El adaptador entrega la posicion respecto al robot
+                # mv.follow devuelve velocidad lineal y angular limitadas
                 velocidad_lineal, velocidad_angular = mv.follow((msg.x, msg.y))
 
                 move.linear.x = velocidad_lineal
@@ -439,14 +447,15 @@ class Follow(StopOnExitState):
 
                 self.pub.publish(move)
                 
-            # Esperamos un tiempo para mantener la frecuencia de publicación y evitar saturar el topic
+            # Mantiene la frecuencia de control sin saturar el topic
             rate.sleep()
 
         return 'preempted'
 
+# Crea el nodo antes de leer sus parametros privados
 rospy.init_node('SummitXl')
 
-# Pausa inicial y limites de giro configurables desde el launch.
+# Pausa inicial y limites de velocidad configurables desde el launch
 start_pause = float(rospy.get_param('~start_pause', 5.0))
 max_yaw = float(rospy.get_param('~max_yaw', 0.6))
 max_linear_speed = float(rospy.get_param('~max_linear_speed', 0.20))
@@ -454,6 +463,7 @@ search_on_loss = rospy.get_param('~search_on_loss', True)
 search_delay = float(rospy.get_param('~search_delay', 5.0))
 forward_angle_enter = float(rospy.get_param('~forward_angle_enter', 30.0))
 forward_angle_exit = float(rospy.get_param('~forward_angle_exit', 20.0))
+# Comparte una unica instancia para que el controlador conserve sus estados de histeresis
 mv = Movimiento(
     dist_deseada=0.8,
     max_yaw=max_yaw,
@@ -462,13 +472,15 @@ mv = Movimiento(
     forward_angle_enter=forward_angle_enter,
     forward_angle_exit=forward_angle_exit)
 
+# La maquina termina con abortado cuando un estado recibe preemption
 machine = smach.StateMachine(outcomes=['abortado'])
 
+# Comparte las detecciones entre la suscripcion y los estados SMACH
 data = AlbaData()
 
 rospy.Subscriber('/datos_piernas_2d', Alba, data.update_2d, queue_size=1)
 
-# Permite cambiar el topic de mando sin modificar la máquina de estados.
+# Permite cambiar el topic de mando sin modificar la maquina de estados
 cmd_vel_topic = rospy.get_param('~cmd_vel_topic', '/robot/cmd_vel')
 pub = rospy.Publisher(cmd_vel_topic, Twist, queue_size=1)
 
@@ -476,14 +488,16 @@ stop_state = Stop(pub, data)
 searching_state = Search(pub, data, search_delay=search_delay)
 following_state = Follow(pub, data)
 
-# Conecta cada resultado de los estados con el siguiente estado de seguimiento.
+# Conecta cada outcome con el siguiente estado
 with machine:
     smach.StateMachine.add('STOP', stop_state, transitions={'persona_lejos':'FOLLOWING', 'persona_perdida':'SEARCHING', 'preempted':'abortado'})
     smach.StateMachine.add('SEARCHING', searching_state, transitions={'persona_lejos':'FOLLOWING', 'persona_cerca':'STOP', 'preempted':'abortado'})
     smach.StateMachine.add('FOLLOWING', following_state, transitions={'persona_cerca':'STOP', 'persona_perdida':'SEARCHING', 'preempted':'abortado'})
 
+# Publica una parada antes de comenzar y espera a que el sistema quede estable
 pub.publish(Twist())
 rospy.loginfo("Arranque seguro: robot quieto durante %.1f s", start_pause)
 rospy.sleep(max(0.0, start_pause))
 machine.execute()
+# Mantiene el robot parado al terminar la maquina de estados
 pub.publish(Twist())

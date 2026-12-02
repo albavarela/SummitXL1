@@ -10,7 +10,7 @@ from piernas.msg import Alba
 from people_msgs.msg import PositionMeasurementArray
 from visualization_msgs.msg import Marker, MarkerArray
 
-# Una detección en el frame fijo (odom) y en el frame del robot (base_link).
+# Una deteccion conserva sus coordenadas en odom y en el frame del robot
 Detection = namedtuple(
     'Detection', 'fx fy bx by person_id reliability')
 
@@ -23,6 +23,7 @@ class Candidate(object):
     _next_uid = 0
 
     def __init__(self, det, now):
+        # Asigna una identidad interna que no depende del object_id del detector
         self.uid = Candidate._next_uid
         Candidate._next_uid += 1
         self.fx, self.fy, self.bx, self.by = det.fx, det.fy, det.bx, det.by
@@ -32,6 +33,7 @@ class Candidate(object):
         self.last_seen = now
 
     def update(self, det, now):
+        # Actualiza ambas referencias espaciales con la medicion mas reciente
         self.fx, self.fy, self.bx, self.by = det.fx, det.fy, det.bx, det.by
         self.person_id = det.person_id
         self.reliability = det.reliability
@@ -71,6 +73,7 @@ class PersonSelector(object):
         self._expire(now)
         self._associate(detections, now)
         if self.target is not None:
+            # Conserva el bloqueo mientras el objetivo reaparezca dentro del alcance
             if self.target not in self.matched:
                 return None
             if self._inside_tracking_range(self.target):
@@ -83,7 +86,7 @@ class PersonSelector(object):
         for cand in self.cands:
             timeout = (self.TARGET_TIMEOUT if cand is self.target
                        else self.CAND_TIMEOUT)
-            # El primer término también descarta saltos atrás del reloj.
+            # El primer termino tambien descarta saltos atras del reloj
             if 0.0 <= now - cand.last_seen <= timeout:
                 keep.append(cand)
             elif cand is self.target:
@@ -93,6 +96,7 @@ class PersonSelector(object):
     def _associate(self, detections, now):
         pairs = []
         for ci, cand in enumerate(self.cands):
+            # Permite un radio mayor al objetivo y lo adapta al tiempo entre mensajes
             base = (self.TARGET_RADIUS if cand is self.target
                     else self.ASSOC_RADIUS)
             gap = min(now - cand.last_seen, 0.5)
@@ -102,7 +106,8 @@ class PersonSelector(object):
                 dist = math.hypot(det.fx - cand.fx, det.fy - cand.fy)
                 if dist < radius:
                     pairs.append((priority, dist, ci, di))
-        pairs.sort()  # el objetivo elige primero; luego, el par más cercano
+        # El objetivo elige primero; luego se favorece el par mas cercano
+        pairs.sort()
 
         used_c, used_d = set(), set()
         self.matched = set()
@@ -124,6 +129,7 @@ class PersonSelector(object):
     def _acquire(self, now):
         best, best_range = None, None
         for cand in self.cands:
+            # Requiere continuidad, calidad minima y presencia delante del robot
             if cand not in self.matched:
                 continue
             if now - cand.first_seen < self.ACQ_CONFIRM:
@@ -135,6 +141,7 @@ class PersonSelector(object):
             rng = math.hypot(cand.bx, cand.by)
             if best is None or rng < best_range:
                 best, best_range = cand, rng
+        # Si ningun candidato cumple todas las condiciones, deja el selector sin objetivo
         self.target = best
         return best
 
@@ -154,7 +161,7 @@ class LectorLegDetector(object):
     def __init__(self):
         rospy.init_node('nodo_lector_leg_detector')
 
-        # Umbral muy bajo por defecto: la reliability no es fiable en tu versión.
+        # La reliability depende de la version del detector y sus umbrales son configurables
         self.reliability_threshold = rospy.get_param(
             '~reliability_threshold', -1e9)
         self.max_reliability_threshold = rospy.get_param(
@@ -174,6 +181,7 @@ class LectorLegDetector(object):
         self.fixed_frame = rospy.get_param('~fixed_frame', 'robot_odom')
         self.max_range = rospy.get_param('~max_range', 6.0)
 
+        # Configura la adquisicion del objetivo sin alterar sus reglas de continuidad
         self.selector = PersonSelector()
         sel = self.selector
         sel.ACQ_RELIABILITY_THRESHOLD = self.reliability_threshold
@@ -184,6 +192,7 @@ class LectorLegDetector(object):
 
         self.tf_listener = tf.TransformListener()
 
+        # Publica la deteccion elegida, su pose y representaciones de depuracion
         self.marker_pub = rospy.Publisher(
             '/visualization_marker', Marker, queue_size=1)
         self.cand_pub = rospy.Publisher(
@@ -204,7 +213,7 @@ class LectorLegDetector(object):
     def _transform(self, point, frame):
         if point.header.frame_id == frame:
             return point
-        # Time(0) = última TF disponible; evita ExtrapolationException.
+        # Time(0) solicita la ultima TF disponible para evitar extrapolaciones al futuro
         latest = PointStamped()
         latest.header.frame_id = point.header.frame_id
         latest.header.stamp = rospy.Time(0)
@@ -215,13 +224,14 @@ class LectorLegDetector(object):
         if rospy.is_shutdown():
             return
 
+        # Filtra mediciones invalidas antes de transformarlas y asociarlas
         detections = []
         for person in msg.people:
-            # Keep weak measurements available for the locked target, but
-            # reject outlier-high scores for both acquisition and tracking.
+            # Conserva puntuaciones bajas para el objetivo bloqueado y descarta valores extremos altos
             if (person.reliability < self.target_reliability_threshold or
                     person.reliability > self.max_reliability_threshold):
                 continue
+            # Cada medicion puede tener su propio frame o heredar el del array
             header = person.header if person.header.frame_id else msg.header
             if not header.frame_id:
                 rospy.logwarn_throttle(
@@ -251,6 +261,7 @@ class LectorLegDetector(object):
             detections.append(Detection(
                 *(values + (person_id, person.reliability))))
 
+        # El selector asocia candidatos y devuelve solo el objetivo elegido
         now = rospy.get_time()
         selected = self.selector.update(detections, now)
         detected = selected is not None
@@ -265,6 +276,7 @@ class LectorLegDetector(object):
 
     def publicar_resultado(self, detectado, posicion, frame_id,
                            person_id='', reliability=0.0):
+        # Calcula el rumbo desde la posicion relativa y prepara el mensaje Alba
         px, py = posicion
         angulo = math.atan2(py, px) if detectado else 0.0
 
@@ -288,6 +300,7 @@ class LectorLegDetector(object):
             self.datos_pub.publish(resultado)
 
         if detectado:
+            # Publica tambien una pose ROS orientada hacia el objetivo
             pose = PoseStamped()
             pose.header.stamp = rospy.Time.now()
             pose.header.frame_id = frame_id
@@ -299,6 +312,7 @@ class LectorLegDetector(object):
                 self.pose_pub.publish(pose)
 
     def publish_visuals(self, x, y, frame_id, detected):
+        # Mantiene un unico marker para mostrar la salida seleccionada en RViz
         marker = Marker()
         marker.header.stamp = rospy.Time.now()
         marker.header.frame_id = frame_id
@@ -318,6 +332,7 @@ class LectorLegDetector(object):
 
     def publish_candidates(self, now):
         """Depuración en el frame fijo: verde=objetivo, naranja=resto."""
+        # Sustituye el conjunto anterior para que no queden candidatos desaparecidos
         markers = MarkerArray()
         clear = Marker()
         clear.action = Marker.DELETEALL
@@ -326,6 +341,7 @@ class LectorLegDetector(object):
         for i, cand in enumerate(sel.cands):
             if cand not in sel.matched:
                 continue
+            # Verde identifica el bloqueo activo y naranja los candidatos disponibles
             if cand is sel.target:
                 color = (0.0, 1.0, 0.0)
             else:
@@ -367,6 +383,7 @@ class LectorLegDetector(object):
 
 
 if __name__ == '__main__':
+    # Mantiene activo el adaptador hasta que ROS solicite cerrar el nodo
     try:
         LectorLegDetector()
         rospy.spin()

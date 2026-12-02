@@ -11,9 +11,11 @@ class PerceptionDebug(object):
 
     def __init__(self):
         rospy.init_node('perception_debug')
+        # Los datos del detector y Alba pueden expresarse en frames distintos
         self.tracking_frame = rospy.get_param('~tracking_frame', 'robot_odom')
         self.base_frame = rospy.get_param('~base_frame', 'robot_base_link')
 
+        # Cada salida de RViz representa una fuente de percepcion diferente
         self.legs_pub = rospy.Publisher(
             '/piernas_debug/legs', MarkerArray, queue_size=1)
         self.people_pub = rospy.Publisher(
@@ -21,6 +23,7 @@ class PerceptionDebug(object):
         self.alba_pub = rospy.Publisher(
             '/piernas_debug/alba', MarkerArray, queue_size=1)
 
+        # Permite remapear los tres topics desde el launch sin cambiar el codigo
         self.subscribers = [
             rospy.Subscriber(
                 rospy.get_param(
@@ -55,14 +58,17 @@ class PerceptionDebug(object):
                 rospy.get_param('~alba_topic', '/datos_piernas_2d')))
 
     def legs_callback(self, msg):
+        # Las piernas se muestran en naranja y con marcadores pequeños
         self._measurements_callback(
             msg, self.legs_pub, 'legs', (1.0, 0.45, 0.0), 0.12)
 
     def people_callback(self, msg):
+        # Las personas emparejadas se muestran en azul y con marcadores mayores
         self._measurements_callback(
             msg, self.people_pub, 'people', (0.0, 0.55, 1.0), 0.24)
 
     def _measurements_callback(self, msg, publisher, namespace, color, size):
+        # Borra la imagen anterior para que el marcador refleje solo este mensaje
         markers = MarkerArray()
         clear = Marker()
         clear.action = Marker.DELETEALL
@@ -70,6 +76,7 @@ class PerceptionDebug(object):
 
         descriptions = []
         for index, measurement in enumerate(msg.people):
+            # Usa el frame de cada deteccion y recurre al del array si falta
             frame_id = (measurement.header.frame_id
                         or msg.header.frame_id
                         or self.tracking_frame)
@@ -85,6 +92,7 @@ class PerceptionDebug(object):
                     position.z,
                     frame_id))
 
+            # La esfera indica la posicion y su etiqueta muestra la identidad y reliability
             marker = Marker()
             marker.header.stamp = measurement.header.stamp
             marker.header.frame_id = frame_id
@@ -123,12 +131,14 @@ class PerceptionDebug(object):
             markers.markers.append(text)
 
         publisher.publish(markers)
+        # El resumen facilita comparar el contenido del mensaje con RViz
         summary = ' | '.join(descriptions) if descriptions else 'sin detecciones'
         rospy.loginfo_throttle(
             1.0, "[debug %s] %d detecciones: %s",
             namespace, len(msg.people), summary)
 
     def alba_callback(self, msg):
+        # Registra los valores que realmente entrega el adaptador al resto del sistema
         markers = MarkerArray()
         clear = Marker()
         clear.action = Marker.DELETEALL
@@ -143,6 +153,7 @@ class PerceptionDebug(object):
             msg.x, msg.y, distance, msg.angulo)
 
         if msg.persona_detectada:
+            # Alba se publica en el frame base configurado para esta visualizacion
             marker = Marker()
             marker.header.stamp = rospy.Time.now()
             marker.header.frame_id = self.base_frame
@@ -164,6 +175,7 @@ class PerceptionDebug(object):
             marker.lifetime = rospy.Duration(1.0)
             markers.markers.append(marker)
 
+            # La etiqueta incluye la distancia, el identificador y la fiabilidad
             text = Marker()
             text.header = marker.header
             text.ns = 'alba_labels'
@@ -188,6 +200,7 @@ class PerceptionDebug(object):
 
 
 if __name__ == '__main__':
+    # Mantiene los suscriptores activos hasta el cierre ordenado de ROS
     try:
         PerceptionDebug()
         rospy.spin()

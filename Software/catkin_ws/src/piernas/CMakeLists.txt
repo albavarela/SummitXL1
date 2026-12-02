@@ -7,6 +7,7 @@ find_package(catkin REQUIRED COMPONENTS
   std_msgs
   geometry_msgs
   sensor_msgs
+  diagnostic_msgs
   message_generation
 )
 
@@ -23,7 +24,7 @@ generate_messages(
 )
 
 catkin_package(
-  CATKIN_DEPENDS rospy std_msgs geometry_msgs message_runtime
+  CATKIN_DEPENDS rospy std_msgs geometry_msgs sensor_msgs diagnostic_msgs message_runtime
 )
 
 ## ==========================================================
@@ -33,6 +34,7 @@ catkin_install_python(PROGRAMS
   scripts/state_machine.py
   scripts/movimiento.py
   scripts/Leg_detector.py
+  scripts/leg_vision_validator.py
   scripts/perception_debug.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )

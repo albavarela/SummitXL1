@@ -1,0 +1,67 @@
+Panels:
+  - Class: rviz/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz/Grid
+      Enabled: true
+      Name: Grid
+      Plane: XY
+      Plane Cell Count: 20
+      Reference Frame: <Fixed Frame>
+      Value: true
+    - Class: rviz/LaserScan
+      Enabled: true
+      Name: Front laser
+      Topic: /robot/front_laser/scan
+      Color Transformer: FlatColor
+      Color: 255; 255; 0
+      Size (Pixels): 3
+      Style: Points
+      Value: true
+    - Class: rviz/PointCloud2
+      Enabled: true
+      Name: Astra depth cloud
+      Topic: /robot/front_rgbd_camera/depth_registered/points
+      Queue Size: 10
+      Color Transformer: AxisColor
+      Axis: Z
+      Min Color: 0; 0; 255
+      Max Color: 255; 0; 0
+      Style: Points
+      Size (Pixels): 2
+      Alpha: 1
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Name: LiDAR-RGBD corroboration
+      Marker Topic: /leg_vision_validator/markers
+      Queue Size: 10
+      Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: robot_base_footprint
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz/Interact
+      Hide Inactive Objects: true
+  Value: true
+  Views:
+    Current:
+      Class: rviz/Orbit
+      Distance: 8
+      Focal Point:
+        X: 1
+        Y: 0
+        Z: 0
+      Name: Current View
+      Pitch: 0.785
+      Yaw: 0.785
+Window Geometry:
+  Height: 900
+  Width: 1400
+  X: 50
+  Y: 50
