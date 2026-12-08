@@ -65,8 +65,6 @@ El sistema se divide en tres módulos independientes que se comunican mediante t
 - Ubuntu `Versión: 18.04`
 - ROS `Distro: Melodic`
 - Paquetes de Robotnik para el SummitXL: `[enlace al repositorio oficial]`
- 
-Instrucciones detalladas del simulador disponibles en [`Simulador/`](./Simulador).
 
 ---
 
@@ -74,9 +72,9 @@ Instrucciones detalladas del simulador disponibles en [`Simulador/`](./Simulador
  
 | Integrante | Módulo(s) asignado(s) | Tareas principales |
 |---|---|---|
-| `Alba Varela` | Percepción | `[detalle]` |
-| `Aarón Franco` | Control y movimiento | `[detalle]` |
-| `Sofia Fernández` | Integración, simulación y pruebas | `[detalle]` |
+| `Alba Varela` | Percepción | `Creación de código detector de piernas` |
+| `Aarón Franco` | Control y movimiento | `Creación de código de movimiento e implementación de visión` |
+| `Sofia Fernández` | Integración, simulación y pruebas | `Creación de máquina de estados` |
  
 ---
  
@@ -90,23 +88,6 @@ Métricas consideradas para evaluar el comportamiento social del robot:
 - Suavidad de la trayectoria (variación de velocidad angular/lineal):
 ---
  
-## Problemas encontrados y soluciones
- 
-`[Sin cubrir por ahora]`
- 
----
-
- 
-## Multimedia
- 
-`[Sin cubrir por ahora]`
-
----
- 
-## Referencias
- 
-- Documentación oficial de Robotnik para el SummitXL: `[enlace]`
----
  
 ## Autores
  
